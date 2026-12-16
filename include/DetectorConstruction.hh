@@ -139,7 +139,10 @@ private:
   G4double decaytime;
   G4double rayleigh_length;
   G4double mie_length;
+  G4double quantumEff;
 
+  G4int propagateCerenkov;
+  G4int propagateScintillation;
 
   G4int esr_type ;
   G4double simplified_esr_transmittance ;
@@ -321,9 +324,15 @@ private:
   G4LogicalVolume*   reflector_log;
   G4VPhysicalVolume* reflector_phys;
 
-  // G4OpticalSurface*  opCompositeToGapSurface;
+
+  G4OpticalSurface*  opCompositeToGapSurface; 
+  G4OpticalSurface* opGapToPmtSurface;
+  G4OpticalSurface* opCompositeToAir;
   G4OpticalSurface*  opReflectorSurface;
   G4OpticalSurface*  opAirPmtSurface;
+  G4OpticalSurface* opAirPmtWindowSurface;
+  G4OpticalSurface* opGapToAirSurface;
+  G4OpticalSurface* opPmtWindowCathodeSurface;
   // G4OpticalSurface*  opAirPhotoCathSurface;
   // G4OpticalSurface*  opCompositeToPhotDetSurface;
   // G4LogicalSkinSurface* compositeSurface;

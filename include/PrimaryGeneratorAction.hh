@@ -200,6 +200,7 @@ private:
 
   G4double opticalCoupling_thickness;
   G4double pmtWindowThickness;
+  G4int number_of_detectors;
 
   G4int case_geometry; 
 
