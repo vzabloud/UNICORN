@@ -1,0 +1,7 @@
+/home/emanuelemazzola/dottorato/SimPulita/LightPropagation/build/CMakeFiles/dbd.dir
+/home/emanuelemazzola/dottorato/SimPulita/LightPropagation/build/CMakeFiles/edit_cache.dir
+/home/emanuelemazzola/dottorato/SimPulita/LightPropagation/build/CMakeFiles/rebuild_cache.dir
+/home/emanuelemazzola/dottorato/SimPulita/LightPropagation/build/CMakeFiles/list_install_components.dir
+/home/emanuelemazzola/dottorato/SimPulita/LightPropagation/build/CMakeFiles/install.dir
+/home/emanuelemazzola/dottorato/SimPulita/LightPropagation/build/CMakeFiles/install/local.dir
+/home/emanuelemazzola/dottorato/SimPulita/LightPropagation/build/CMakeFiles/install/strip.dir

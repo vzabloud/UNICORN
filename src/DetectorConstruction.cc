@@ -152,9 +152,57 @@ fSurfaces(Surfaces)
   rayleigh_length = config.read<double>("rayleigh_length");
   mie_length = config.read<double>("mie_length");
 
+  quantumEff = config.read<double>("quantumEff");
+  G4cout << "Quantum efficiency = " << quantumEff << G4endl;
+
   if((host_fractMass + NP_fractMass) != 100 )
   {
     G4cerr << " ERROR: (host_fractMass + NP_fractMass) MUST BE = 100 !!!!" << G4endl;
+    G4cerr << " Aborting..." << G4endl;
+    exit(0);
+  }
+
+  propagateCerenkov = config.read<int>("propagateCerenkov",0); 
+  propagateScintillation = config.read<int>("propagateScintillation",0); 
+
+  if(structure == 1 && (propagateCerenkov == 1 || propagateScintillation == 1))
+  {
+    G4cerr << " ERROR: Please, disable scintillation and Cherenkov photons if you are simulating well defined NCs (i.e. structure = 1)" << G4endl;
+    G4cerr << " Aborting..." << G4endl;
+    exit(0);
+  }
+
+  if(structure == 1 && number_of_detectors!=0)
+  {
+    G4cerr << " ERROR: Please, disable photodetectors if you are simulating well defined NCs (i.e. structure = 1)" << G4endl;
+    G4cerr << " Aborting..." << G4endl;
+    exit(0);
+  }
+
+  if(structure == 0 && (composite_dx!=case_dx || composite_dy!=case_dy || composite_dz!=case_dz))
+  {
+    G4cerr << " ERROR: case dimensions must match composite dimensions if you are simulating a mixture (i.e. structure = 0)" << G4endl;
+    G4cerr << " Aborting..." << G4endl;
+    exit(0);
+  }
+
+  if(number_of_detectors!=0 && multiple_scint!=0)
+  {
+    G4cerr << " ERROR: Please, disable photodetectors if you are simulating multiple scintillators (i.e. multiple_scint = 1)" << G4endl;
+    G4cerr << " Aborting..." << G4endl;
+    exit(0);
+  }
+
+  if(case_geometry==1 && number_of_detectors!=0)
+  {
+    G4cerr << " ERROR: Please, disable photodetectors if you are simulating a shperic scintillator (i.e. case_geometry = 1)" << G4endl;
+    G4cerr << " Aborting..." << G4endl;
+    exit(0);
+  }
+
+  if(structure==0 && multiple_scint!=0)
+  {
+    G4cerr << " ERROR: Please, disable multiple scintillators if you are simulating a mixture (i.e. structure = 0)" << G4endl;
     G4cerr << " Aborting..." << G4endl;
     exit(0);
   }
@@ -237,181 +285,188 @@ fSurfaces(Surfaces)
     module_dy = sample_dx;
     module_dz = sample_dx;
   }
-
-  PMTtotalGap = module_dx-photoDetSize;
-  PMTgapBetwCenters = PMTtotalGap+photoDetSize; // an entire gap is being kept between PMT and half a gap between PMT and the corner of the tile
-  PMTbuildStartPoint = module_dx/2 - photoDetSize/2 - ((PMTgapBetwCenters-photoDetSize)/2);
-
-  if(PMTtotalGap<0){std::cout << "####  Warning! PMTs overlap, decrese number of chPerSide of the dimension of the PMT.  ####" << std::endl;};
-  switch(number_of_detectors)
+  
+  if(number_of_detectors!=0)
   {
-    case 1:
-      module_x = 0;
-      module_y = -(opticalCoupling_thickness + pmtWindowThickness)/2;
-      module_z = 0;
+    PMTtotalGap = module_dx-photoDetSize;
+    PMTgapBetwCenters = PMTtotalGap+photoDetSize; // an entire gap is being kept between PMT and half a gap between PMT and the corner of the tile
+    PMTbuildStartPoint = module_dx/2 - photoDetSize/2 - ((PMTgapBetwCenters-photoDetSize)/2);
 
-      opticalCoupling_dx.push_back(photoDetSize);
-      opticalCoupling_dy.push_back(opticalCoupling_thickness);
-      opticalCoupling_dz.push_back(photoDetSize);
+    if(PMTtotalGap<0){std::cout << "####  Warning! PMTs overlap, decrese number of chPerSide of the dimension of the PMT.  ####" << std::endl;};
+    switch(number_of_detectors)
+    {
+      case 1:
+        module_x = 0;
+        module_y = -(opticalCoupling_thickness + pmtWindowThickness)/2;
+        module_z = 0;
 
-      opticalCoupling_x.push_back(0);
-      opticalCoupling_y.push_back(module_dy/2 - (pmtWindowThickness)/2);
-      opticalCoupling_z.push_back(0);
+        opticalCoupling_dx.push_back(photoDetSize-0.001);
+        opticalCoupling_dy.push_back(opticalCoupling_thickness);
+        opticalCoupling_dz.push_back(photoDetSize-0.001);
 
-      pmtWindow_x.push_back(-PMTbuildStartPoint);
-      pmtWindow_y.push_back(module_dy/2.0 + opticalCoupling_thickness/2); // + epoxy_dy[0]
-      pmtWindow_z.push_back(-PMTbuildStartPoint);
+        opticalCoupling_x.push_back(0);
+        opticalCoupling_y.push_back(module_dy/2 - (pmtWindowThickness)/2);
+        opticalCoupling_z.push_back(0);
 
-      photoCath_x.push_back(-PMTbuildStartPoint);
-      photoCath_y.push_back(pmtWindowThickness/2.0-photoCathThickness/2.0); // + epoxy_dy[0]
-      photoCath_z.push_back(-PMTbuildStartPoint);
+        pmtWindow_x.push_back(-PMTbuildStartPoint);
+        pmtWindow_y.push_back(module_dy/2.0 + opticalCoupling_thickness/2); // + epoxy_dy[0]
+        pmtWindow_z.push_back(-PMTbuildStartPoint);
 
-      airGap_dx = module_dx + airGapThickness;
-      airGap_dy = module_dy + opticalCoupling_thickness + pmtWindowThickness;
-      airGap_dz = module_dz + airGapThickness;
+        photoCath_x.push_back(-PMTbuildStartPoint);
+        photoCath_y.push_back(pmtWindowThickness/2.0-photoCathThickness/2.0); // + epoxy_dy[0]
+        photoCath_z.push_back(-PMTbuildStartPoint);
 
-      reflector_dx = module_dx + airGapThickness + reflectorThickness;
-      reflector_dy = module_dy + opticalCoupling_thickness  + pmtWindowThickness+ reflectorThickness;
-      reflector_dz = module_dz + airGapThickness + reflectorThickness;
-      break;
-    case 2:
-      opticalCoupling_dx.push_back(photoDetSize);
-      opticalCoupling_dx.push_back(photoDetSize);
+        airGap_dx = module_dx + airGapThickness;
+        // airGap_dy = module_dy + opticalCoupling_thickness + pmtWindowThickness;
+        airGap_dy = composite_dy + opticalCoupling_thickness + pmtWindowThickness + airGapThickness; 
+        airGap_dz = module_dz + airGapThickness;
 
-      opticalCoupling_dy.push_back(opticalCoupling_thickness);
-      opticalCoupling_dy.push_back(opticalCoupling_thickness);
+        reflector_dx = module_dx + airGapThickness + reflectorThickness;
+        // reflector_dy = module_dy + opticalCoupling_thickness  + pmtWindowThickness+ reflectorThickness;
+        reflector_dy = composite_dy + opticalCoupling_thickness  + pmtWindowThickness+ reflectorThickness + airGapThickness;
+        reflector_dz = module_dz + airGapThickness + reflectorThickness;
+        break;
+      case 2:
+        opticalCoupling_dx.push_back(photoDetSize-0.001);
+        opticalCoupling_dx.push_back(photoDetSize-0.001);
 
-      opticalCoupling_dz.push_back(photoDetSize);
-      opticalCoupling_dz.push_back(photoDetSize);
+        opticalCoupling_dy.push_back(opticalCoupling_thickness);
+        opticalCoupling_dy.push_back(opticalCoupling_thickness);
 
-      opticalCoupling_x.push_back(0);
-      opticalCoupling_x.push_back(0);
+        opticalCoupling_dz.push_back(photoDetSize-0.001);
+        opticalCoupling_dz.push_back(photoDetSize-0.001);
 
-      opticalCoupling_y.push_back(module_dy/2.0 + opticalCoupling_thickness/2.0);
-      opticalCoupling_y.push_back(-(module_dy/2.0  + opticalCoupling_dy[1]/2.0));
+        opticalCoupling_x.push_back(0);
+        opticalCoupling_x.push_back(0);
 
-      opticalCoupling_z.push_back(0);
-      opticalCoupling_z.push_back(0);
+        opticalCoupling_y.push_back(module_dy/2.0 + opticalCoupling_thickness/2.0);
+        opticalCoupling_y.push_back(-(module_dy/2.0  + opticalCoupling_dy[1]/2.0));
 
-      pmtWindow_x.push_back(-PMTbuildStartPoint);
-      pmtWindow_x.push_back(-PMTbuildStartPoint);
+        opticalCoupling_z.push_back(0);
+        opticalCoupling_z.push_back(0);
 
-      pmtWindow_y.push_back(module_dy/2.0  + opticalCoupling_thickness  + pmtWindowThickness/2.0); // + epoxy_dy[0]
-      pmtWindow_y.push_back(-(module_dy/2.0 + opticalCoupling_thickness + pmtWindowThickness/2.0)); // + epoxy_dy[2]
+        pmtWindow_x.push_back(-PMTbuildStartPoint);
+        pmtWindow_x.push_back(-PMTbuildStartPoint);
 
-      pmtWindow_z.push_back(-PMTbuildStartPoint);
-      pmtWindow_z.push_back(-PMTbuildStartPoint);
+        pmtWindow_y.push_back(module_dy/2.0  + opticalCoupling_thickness  + pmtWindowThickness/2.0); // + epoxy_dy[0]
+        pmtWindow_y.push_back(-(module_dy/2.0 + opticalCoupling_thickness + pmtWindowThickness/2.0)); // + epoxy_dy[2]
 
-      photoCath_x.push_back(-PMTbuildStartPoint);
-      photoCath_x.push_back(-PMTbuildStartPoint);
+        pmtWindow_z.push_back(-PMTbuildStartPoint);
+        pmtWindow_z.push_back(-PMTbuildStartPoint);
 
-      photoCath_y.push_back(pmtWindowThickness/2.0-photoCathThickness/2.0); // + epoxy_dy[0]
-      photoCath_y.push_back(-(pmtWindowThickness/2.0-photoCathThickness/2.0)); // + epoxy_dy[2]
+        photoCath_x.push_back(-PMTbuildStartPoint);
+        photoCath_x.push_back(-PMTbuildStartPoint);
 
-      photoCath_z.push_back(-PMTbuildStartPoint);
-      photoCath_z.push_back(-PMTbuildStartPoint);
+        photoCath_y.push_back(pmtWindowThickness/2.0-photoCathThickness/2.0); // + epoxy_dy[0]
+        photoCath_y.push_back(-(pmtWindowThickness/2.0-photoCathThickness/2.0)); // + epoxy_dy[2]
 
-      airGap_dx = module_dx + airGapThickness;
-      airGap_dy = module_dy + 2*opticalCoupling_thickness + 2*pmtWindowThickness;
-      airGap_dz = module_dz + airGapThickness;
+        photoCath_z.push_back(-PMTbuildStartPoint);
+        photoCath_z.push_back(-PMTbuildStartPoint);
 
-      reflector_dx = module_dx + airGapThickness + reflectorThickness;
-      reflector_dy = module_dy + 2*opticalCoupling_thickness + 2*pmtWindowThickness + 2*reflectorThickness;
-      reflector_dz = module_dz + airGapThickness + reflectorThickness;
-      break;
-    case 6:
-      opticalCoupling_dx.push_back(photoDetSize);
-      opticalCoupling_dx.push_back(opticalCoupling_thickness);
-      opticalCoupling_dx.push_back(photoDetSize);
-      opticalCoupling_dx.push_back(opticalCoupling_thickness);
-      opticalCoupling_dx.push_back(photoDetSize);
-      opticalCoupling_dx.push_back(photoDetSize);
+        airGap_dx = module_dx + airGapThickness;
+        // airGap_dy = module_dy + 2*opticalCoupling_thickness + 2*pmtWindowThickness;
+        airGap_dy = composite_dy + 2*opticalCoupling_thickness + 2*pmtWindowThickness + 2*airGapThickness;
+        airGap_dz = module_dz + airGapThickness;
 
-      opticalCoupling_dy.push_back(opticalCoupling_thickness);
-      opticalCoupling_dy.push_back(photoDetSize);
-      opticalCoupling_dy.push_back(opticalCoupling_thickness);
-      opticalCoupling_dy.push_back(photoDetSize);
-      opticalCoupling_dy.push_back(photoDetSize);
-      opticalCoupling_dy.push_back(photoDetSize);
+        reflector_dx = module_dx + airGapThickness + reflectorThickness;
+        // reflector_dy = module_dy + 2*opticalCoupling_thickness + 2*pmtWindowThickness + 2*reflectorThickness;
+        reflector_dy = composite_dy + opticalCoupling_thickness  + pmtWindowThickness+ reflectorThickness + airGapThickness;
+        reflector_dz = module_dz + airGapThickness + reflectorThickness;
+        break;
+      case 6:
+        opticalCoupling_dx.push_back(photoDetSize-0.001);
+        opticalCoupling_dx.push_back(opticalCoupling_thickness);
+        opticalCoupling_dx.push_back(photoDetSize-0.001);
+        opticalCoupling_dx.push_back(opticalCoupling_thickness);
+        opticalCoupling_dx.push_back(photoDetSize-0.001);
+        opticalCoupling_dx.push_back(photoDetSize-0.001);
 
-      opticalCoupling_dz.push_back(photoDetSize);
-      opticalCoupling_dz.push_back(photoDetSize);
-      opticalCoupling_dz.push_back(photoDetSize);
-      opticalCoupling_dz.push_back(photoDetSize);
-      opticalCoupling_dz.push_back(opticalCoupling_thickness);
-      opticalCoupling_dz.push_back(opticalCoupling_thickness);
+        opticalCoupling_dy.push_back(opticalCoupling_thickness);
+        opticalCoupling_dy.push_back(photoDetSize-0.001);
+        opticalCoupling_dy.push_back(opticalCoupling_thickness);
+        opticalCoupling_dy.push_back(photoDetSize-0.001);
+        opticalCoupling_dy.push_back(photoDetSize-0.001);
+        opticalCoupling_dy.push_back(photoDetSize-0.001);
 
-      opticalCoupling_x.push_back(0);
-      opticalCoupling_x.push_back(module_dx/2.0 + opticalCoupling_dx[1]/2.0);
-      opticalCoupling_x.push_back(0);
-      opticalCoupling_x.push_back(-(module_dx/2.0 + opticalCoupling_dx[3]/2.0));
-      opticalCoupling_x.push_back(0);
-      opticalCoupling_x.push_back(0);
+        opticalCoupling_dz.push_back(photoDetSize-0.001);
+        opticalCoupling_dz.push_back(photoDetSize-0.001);
+        opticalCoupling_dz.push_back(photoDetSize-0.001);
+        opticalCoupling_dz.push_back(photoDetSize-0.001);
+        opticalCoupling_dz.push_back(opticalCoupling_thickness);
+        opticalCoupling_dz.push_back(opticalCoupling_thickness);
 
-      opticalCoupling_y.push_back(module_dy/2.0 + opticalCoupling_dy[0]/2.0);
-      opticalCoupling_y.push_back(0);
-      opticalCoupling_y.push_back(-(module_dy/2.0 + opticalCoupling_dy[2]/2.0));
-      opticalCoupling_y.push_back(0);
-      opticalCoupling_y.push_back(0);
-      opticalCoupling_y.push_back(0);
+        opticalCoupling_x.push_back(0);
+        opticalCoupling_x.push_back(module_dx/2.0 + opticalCoupling_dx[1]/2.0);
+        opticalCoupling_x.push_back(0);
+        opticalCoupling_x.push_back(-(module_dx/2.0 + opticalCoupling_dx[3]/2.0));
+        opticalCoupling_x.push_back(0);
+        opticalCoupling_x.push_back(0);
 
-      opticalCoupling_z.push_back(0);
-      opticalCoupling_z.push_back(0);
-      opticalCoupling_z.push_back(0);
-      opticalCoupling_z.push_back(0);
-      opticalCoupling_z.push_back(-(module_dz/2.0 + opticalCoupling_dz[4]/2.0));
-      opticalCoupling_z.push_back(module_dz/2.0 + opticalCoupling_dz[5]/2.0);
+        opticalCoupling_y.push_back(module_dy/2.0 + opticalCoupling_dy[0]/2.0);
+        opticalCoupling_y.push_back(0);
+        opticalCoupling_y.push_back(-(module_dy/2.0 + opticalCoupling_dy[2]/2.0));
+        opticalCoupling_y.push_back(0);
+        opticalCoupling_y.push_back(0);
+        opticalCoupling_y.push_back(0);
 
-      pmtWindow_x.push_back(-PMTbuildStartPoint);
-      pmtWindow_x.push_back(module_dx/2.0  + opticalCoupling_thickness + pmtWindowThickness/2.0);
-      pmtWindow_x.push_back(-PMTbuildStartPoint);
-      pmtWindow_x.push_back(-(module_dx/2.0  + opticalCoupling_thickness  + pmtWindowThickness/2.0));
-      pmtWindow_x.push_back(-PMTbuildStartPoint);
-      pmtWindow_x.push_back(-PMTbuildStartPoint);
+        opticalCoupling_z.push_back(0);
+        opticalCoupling_z.push_back(0);
+        opticalCoupling_z.push_back(0);
+        opticalCoupling_z.push_back(0);
+        opticalCoupling_z.push_back(-(module_dz/2.0 + opticalCoupling_dz[4]/2.0));
+        opticalCoupling_z.push_back(module_dz/2.0 + opticalCoupling_dz[5]/2.0);
 
-      pmtWindow_y.push_back(module_dy/2.0  + opticalCoupling_thickness  + pmtWindowThickness/2.0);
-      pmtWindow_y.push_back(-PMTbuildStartPoint);
-      pmtWindow_y.push_back(-(module_dy/2.0 + opticalCoupling_thickness + pmtWindowThickness/2.0));
-      pmtWindow_y.push_back(-PMTbuildStartPoint);
-      pmtWindow_y.push_back(-PMTbuildStartPoint);
-      pmtWindow_y.push_back(-PMTbuildStartPoint);
+        pmtWindow_x.push_back(-PMTbuildStartPoint);
+        pmtWindow_x.push_back(module_dx/2.0  + opticalCoupling_thickness + pmtWindowThickness/2.0);
+        pmtWindow_x.push_back(-PMTbuildStartPoint);
+        pmtWindow_x.push_back(-(module_dx/2.0  + opticalCoupling_thickness  + pmtWindowThickness/2.0));
+        pmtWindow_x.push_back(-PMTbuildStartPoint);
+        pmtWindow_x.push_back(-PMTbuildStartPoint);
 
-      pmtWindow_z.push_back(-PMTbuildStartPoint);
-      pmtWindow_z.push_back(-PMTbuildStartPoint);
-      pmtWindow_z.push_back(-PMTbuildStartPoint);
-      pmtWindow_z.push_back(-PMTbuildStartPoint);
-      pmtWindow_z.push_back(module_dz/2.0  + opticalCoupling_thickness + pmtWindowThickness/2.0);
-      pmtWindow_z.push_back(-(module_dz/2.0  + opticalCoupling_thickness + pmtWindowThickness/2.0));
+        pmtWindow_y.push_back(module_dy/2.0  + opticalCoupling_thickness  + pmtWindowThickness/2.0);
+        pmtWindow_y.push_back(-PMTbuildStartPoint);
+        pmtWindow_y.push_back(-(module_dy/2.0 + opticalCoupling_thickness + pmtWindowThickness/2.0));
+        pmtWindow_y.push_back(-PMTbuildStartPoint);
+        pmtWindow_y.push_back(-PMTbuildStartPoint);
+        pmtWindow_y.push_back(-PMTbuildStartPoint);
 
-      photoCath_x.push_back(-PMTbuildStartPoint);
-      photoCath_x.push_back(pmtWindowThickness/2.0-photoCathThickness/2.0);
-      photoCath_x.push_back(-PMTbuildStartPoint);
-      photoCath_x.push_back(-(pmtWindowThickness/2.0-photoCathThickness/2.0));
-      photoCath_x.push_back(-PMTbuildStartPoint);
-      photoCath_x.push_back(-PMTbuildStartPoint);
+        pmtWindow_z.push_back(-PMTbuildStartPoint);
+        pmtWindow_z.push_back(-PMTbuildStartPoint);
+        pmtWindow_z.push_back(-PMTbuildStartPoint);
+        pmtWindow_z.push_back(-PMTbuildStartPoint);
+        pmtWindow_z.push_back(module_dz/2.0  + opticalCoupling_thickness + pmtWindowThickness/2.0);
+        pmtWindow_z.push_back(-(module_dz/2.0  + opticalCoupling_thickness + pmtWindowThickness/2.0));
 
-      photoCath_y.push_back(pmtWindowThickness/2.0-photoCathThickness/2.0);
-      photoCath_y.push_back(-PMTbuildStartPoint);
-      photoCath_y.push_back(-(pmtWindowThickness/2.0-photoCathThickness/2.0));
-      photoCath_y.push_back(-PMTbuildStartPoint);
-      photoCath_y.push_back(-PMTbuildStartPoint);
-      photoCath_y.push_back(-PMTbuildStartPoint);
+        photoCath_x.push_back(-PMTbuildStartPoint);
+        photoCath_x.push_back(pmtWindowThickness/2.0-photoCathThickness/2.0);
+        photoCath_x.push_back(-PMTbuildStartPoint);
+        photoCath_x.push_back(-(pmtWindowThickness/2.0-photoCathThickness/2.0));
+        photoCath_x.push_back(-PMTbuildStartPoint);
+        photoCath_x.push_back(-PMTbuildStartPoint);
 
-      photoCath_z.push_back(-PMTbuildStartPoint);
-      photoCath_z.push_back(-PMTbuildStartPoint);
-      photoCath_z.push_back(-PMTbuildStartPoint);
-      photoCath_z.push_back(-PMTbuildStartPoint);
-      photoCath_z.push_back(pmtWindowThickness/2.0-photoCathThickness/2.0);
-      photoCath_z.push_back(-(pmtWindowThickness/2.0-photoCathThickness/2.0));
+        photoCath_y.push_back(pmtWindowThickness/2.0-photoCathThickness/2.0);
+        photoCath_y.push_back(-PMTbuildStartPoint);
+        photoCath_y.push_back(-(pmtWindowThickness/2.0-photoCathThickness/2.0));
+        photoCath_y.push_back(-PMTbuildStartPoint);
+        photoCath_y.push_back(-PMTbuildStartPoint);
+        photoCath_y.push_back(-PMTbuildStartPoint);
 
-      airGap_dx = module_dx + 2*opticalCoupling_thickness + 2*pmtWindowThickness;
-      airGap_dy = module_dy + 2*opticalCoupling_thickness + 2*pmtWindowThickness;
-      airGap_dz = module_dz + 2*opticalCoupling_thickness + 2*pmtWindowThickness;
+        photoCath_z.push_back(-PMTbuildStartPoint);
+        photoCath_z.push_back(-PMTbuildStartPoint);
+        photoCath_z.push_back(-PMTbuildStartPoint);
+        photoCath_z.push_back(-PMTbuildStartPoint);
+        photoCath_z.push_back(pmtWindowThickness/2.0-photoCathThickness/2.0);
+        photoCath_z.push_back(-(pmtWindowThickness/2.0-photoCathThickness/2.0));
 
-      reflector_dx = module_dx + 2*opticalCoupling_thickness + 2*pmtWindowThickness + 2*reflectorThickness;
-      reflector_dy = module_dy + 2*opticalCoupling_thickness + 2*pmtWindowThickness + 2*reflectorThickness;
-      reflector_dz = module_dz + 2*opticalCoupling_thickness + 2*pmtWindowThickness + 2*reflectorThickness;
-      break;
+        airGap_dx = module_dx + 2*opticalCoupling_thickness + 2*pmtWindowThickness;
+        airGap_dy = module_dy + 2*opticalCoupling_thickness + 2*pmtWindowThickness;
+        airGap_dz = module_dz + 2*opticalCoupling_thickness + 2*pmtWindowThickness;
+
+        reflector_dx = module_dx + 2*opticalCoupling_thickness + 2*pmtWindowThickness + 2*reflectorThickness;
+        reflector_dy = module_dy + 2*opticalCoupling_thickness + 2*pmtWindowThickness + 2*reflectorThickness;
+        reflector_dz = module_dz + 2*opticalCoupling_thickness + 2*pmtWindowThickness + 2*reflectorThickness;
+        break;
+    }
   }
 
 
@@ -647,15 +702,18 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
   expHall_phys = new G4PVPlacement(0,G4ThreeVector(),expHall_log,"World",0,false,0,fCheckOverlaps);
   expHall_log->SetVisAttributes(worldVis);   // set vis color
 
-  reflector_box = new G4Box("reflector_box", reflector_dx/2.0, reflector_dy/2.0, reflector_dz/2.0);
-  reflector_log = new G4LogicalVolume(reflector_box,AirGapMaterial,"reflector_log",0,0,0);
-  reflector_phys = new G4PVPlacement(0,G4ThreeVector(reflector_x,reflector_y,reflector_z),reflector_log,"reflector_phys",expHall_log,false,0,0);
-  reflector_log->SetVisAttributes(reflectorVis);
+  if(number_of_detectors!=0)
+  {
+    reflector_box = new G4Box("reflector_box", reflector_dx/2.0, reflector_dy/2.0, reflector_dz/2.0);
+    reflector_log = new G4LogicalVolume(reflector_box,AirGapMaterial,"reflector_log",0,0,0);
+    reflector_phys = new G4PVPlacement(0,G4ThreeVector(reflector_x,reflector_y,reflector_z),reflector_log,"reflector_phys",expHall_log,false,0,0);
+    reflector_log->SetVisAttributes(reflectorVis);
 
-  airGap_box = new G4Box("airGap_box", airGap_dx/2.0, airGap_dy/2.0, airGap_dz/2.0);
-  airGap_log = new G4LogicalVolume(airGap_box,AirGapMaterial,"airGap_log",0,0,0);
-  airGap_phys = new G4PVPlacement(0,G4ThreeVector(airGap_x,airGap_y,airGap_z),airGap_log,"airGap_phys",reflector_log,false,0,0);
-  airGap_log->SetVisAttributes(airGapVis);
+    airGap_box = new G4Box("airGap_box", airGap_dx/2.0, airGap_dy/2.0, airGap_dz/2.0);
+    airGap_log = new G4LogicalVolume(airGap_box,AirGapMaterial,"airGap_log",0,0,0);
+    airGap_phys = new G4PVPlacement(0,G4ThreeVector(airGap_x,airGap_y,airGap_z),airGap_log,"airGap_phys",reflector_log,false,0,0);
+    airGap_log->SetVisAttributes(airGapVis);
+  }
 
   // composite_box = new G4Box("composite_box",composite_dx/2.0,composite_dy/2.0,composite_dz/2.0);
   // composite_log = new G4LogicalVolume(composite_box,CompositeMaterial,"composite_log",0,0,0);
@@ -670,7 +728,12 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
       composite_box  = new G4Sphere("composite_box", 0, composite_dx/2.0, 0.0 * deg, 360.0 * deg, 0.0 * deg, 180.0 * deg);
     } 
     composite_log  = new G4LogicalVolume(composite_box,CompositeMaterial,"composite_log",0,0,0);
-    composite_phys = new G4PVPlacement(0,G4ThreeVector(module_x,module_y,module_z),composite_log,"composite_phys",airGap_log,false,0,fCheckOverlaps);
+    if(number_of_detectors!=0){
+      composite_phys = new G4PVPlacement(0,G4ThreeVector(module_x,module_y,module_z),composite_log,"composite_phys",airGap_log,false,0,fCheckOverlaps);
+    }
+    else {      
+      composite_phys = new G4PVPlacement(0,G4ThreeVector(module_x,module_y,module_z),composite_log,"composite_phys",expHall_log,false,0,fCheckOverlaps);
+    }
     composite_log -> SetVisAttributes(compositeVis);   // set vis color
     // compositeVis -> SetForceSolid(true);
     if(manual_step == 1){ 
@@ -689,7 +752,12 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
       case_log = new G4LogicalVolume(case_volume, CaseMaterial, "case_log");
       case_log -> SetVisAttributes(caseVis);   // set vis color
       if(multiple_scint == 0){// If there is an external volume that the case must be placed in, you must define the physical volume of the case after you have defined the external volume
-        case_phys = new G4PVPlacement(0, G4ThreeVector(module_x,module_y,module_z), case_log, "case_phys", airGap_log, false, 0, fCheckOverlaps);
+        if(number_of_detectors!=0){
+          case_phys = new G4PVPlacement(0, G4ThreeVector(module_x,module_y,module_z), case_log, "case_phys", airGap_log, false, 0, fCheckOverlaps);
+        }
+        else{
+          case_phys = new G4PVPlacement(0, G4ThreeVector(module_x,module_y,module_z), case_log, "case_phys", expHall_log, false, 0, fCheckOverlaps);
+        }
       }
       if(manual_step == 1){
         case_log->SetUserLimits(maxStepLimit); 
@@ -747,7 +815,12 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
       case_log = new G4LogicalVolume(case_volume, CaseMaterial, "case_log");
       case_log -> SetVisAttributes(caseVis);
       if(multiple_scint == 0){ 
-        case_phys = new G4PVPlacement(0, G4ThreeVector(module_x,module_y,module_z), case_log, "case_phys", airGap_log, false, 0, fCheckOverlaps);
+        if(number_of_detectors!=0){
+          case_phys = new G4PVPlacement(0, G4ThreeVector(module_x,module_y,module_z), case_log, "case_phys", airGap_log, false, 0, fCheckOverlaps);
+        }
+        else{
+          case_phys = new G4PVPlacement(0, G4ThreeVector(module_x,module_y,module_z), case_log, "case_phys", expHall_log, false, 0, fCheckOverlaps);
+        }
       }
       if(manual_step == 1){
         case_log->SetUserLimits(maxStepLimit); 
@@ -811,7 +884,12 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
 
     sample_volume = new G4Box("sample_volume", sample_dx/2.0, sample_dx/2.0, sample_dx/2.0);
     sample_log = new G4LogicalVolume(sample_volume, SampleMaterial, "sample_log");
-    sample_phys = new G4PVPlacement(0, G4ThreeVector(module_x,module_y,module_z), sample_log, "sample_phys", airGap_log, false, 0, fCheckOverlaps);
+    if(number_of_detectors!=0){
+      sample_phys = new G4PVPlacement(0, G4ThreeVector(module_x,module_y,module_z), sample_log, "sample_phys", airGap_log, false, 0, fCheckOverlaps);
+    }
+    else{
+      sample_phys = new G4PVPlacement(0, G4ThreeVector(module_x,module_y,module_z), sample_log, "sample_phys", expHall_log, false, 0, fCheckOverlaps);
+    }
     sample_log->SetVisAttributes(sampleVis);
     // sampleVis->SetForceSolid(false);
     if(manual_step == 1){
@@ -865,125 +943,193 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
     }
   }
 
+  opCompositeToAir = new G4OpticalSurface("CompositeToAir");
+  opCompositeToAir->SetType(dielectric_dielectric);
+  opCompositeToAir->SetFinish(ground);
+  opCompositeToAir->SetPolish(0);
+  opCompositeToAir->SetModel(glisur);
+  new G4LogicalBorderSurface("CompositeToAir",composite_phys,airGap_phys,opCompositeToAir);
+  new G4LogicalBorderSurface("AirToComposite", airGap_phys, composite_phys, opCompositeToAir);
 
+  opReflectorSurface = new G4OpticalSurface("reflectorSurface"); 
+  opReflectorSurface->SetType(dielectric_metal);
+  opReflectorSurface->SetFinish(ground);
+  opReflectorSurface->SetPolish(0);
+  opReflectorSurface->SetModel(glisur);
+  opReflectorSurface->SetMaterialPropertiesTable(ESR_reflector);
+  new G4LogicalBorderSurface("reflectorSurface",airGap_phys,reflector_phys,opReflectorSurface); 
+  new G4LogicalBorderSurface("reflectorSurface_inverse",reflector_phys,airGap_phys,opReflectorSurface);
 
-  for(G4int iSide = 0; iSide < number_of_detectors; iSide++)
+  if(number_of_detectors!=0)
   {
-    if(opticalCoupling_thickness > 0.)
+    for(G4int iSide = 0; iSide < number_of_detectors; iSide++)
     {
-      opticalCoupling_box  = new G4Box("opticalCoupling_box",opticalCoupling_dx[iSide]/2.0,opticalCoupling_dy[iSide]/2.0,opticalCoupling_dz[iSide]/2.0);
-      opticalCoupling_log  = new G4LogicalVolume(opticalCoupling_box,OpticalCouplingMaterial,"opticalCoupling_log");
-      opticalCoupling_phys = new G4PVPlacement(0,G4ThreeVector(opticalCoupling_x[iSide],opticalCoupling_y[iSide],opticalCoupling_z[iSide]),opticalCoupling_log,"opticalCoupling_phys",airGap_log,false,iSide,fCheckOverlaps);
+      if(opticalCoupling_thickness > 0.)
+      {
+        opticalCoupling_box  = new G4Box("opticalCoupling_box",opticalCoupling_dx[iSide]/2.0,opticalCoupling_dy[iSide]/2.0,opticalCoupling_dz[iSide]/2.0);
+        opticalCoupling_log  = new G4LogicalVolume(opticalCoupling_box,OpticalCouplingMaterial,"opticalCoupling_log");
+        opticalCoupling_phys = new G4PVPlacement(0,G4ThreeVector(opticalCoupling_x[iSide],opticalCoupling_y[iSide],opticalCoupling_z[iSide]),opticalCoupling_log,"opticalCoupling_phys",airGap_log,false,iSide,fCheckOverlaps);
 
-      // opCompositeToGapSurface[iSide] = new G4OpticalSurface("CompositeToGapSurface");
-      // opCompositeToGapSurface[iSide]->SetType(dielectric_dielectric);
-      // opCompositeToGapSurface[iSide]->SetFinish(polished);
-      // opCompositeToGapSurface[iSide]->SetModel(unified);
-      // new G4LogicalBorderSurface("CompositeToWorldSurface",composite_phys,opticalCoupling_phys[iSide],opCompositeToGapSurface[iSide]);
+        // opCompositeToGapSurface[iSide] = new G4OpticalSurface("CompositeToGapSurface");
+        // opCompositeToGapSurface[iSide]->SetType(dielectric_dielectric);
+        // opCompositeToGapSurface[iSide]->SetFinish(polished);
+        // opCompositeToGapSurface[iSide]->SetModel(unified);
+        // new G4LogicalBorderSurface("CompositeToWorldSurface",composite_phys,opticalCoupling_phys[iSide],opCompositeToGapSurface[iSide]);
 
-    }
+        opCompositeToGapSurface = new G4OpticalSurface("CompositeToGapSurface");
+        opCompositeToGapSurface->SetType(dielectric_dielectric);
+        opCompositeToGapSurface->SetFinish(ground);
+        opCompositeToGapSurface->SetPolish(1);
+        opCompositeToGapSurface->SetModel(glisur);
+        new G4LogicalBorderSurface("CompositeToWorldSurface",composite_phys,opticalCoupling_phys,opCompositeToGapSurface);
+        new G4LogicalBorderSurface("GapToComposite", opticalCoupling_phys, composite_phys, opCompositeToGapSurface);
 
-    switch(number_of_detectors)
-    {
-      case 1:
-        pmtWindow_box = new G4Box("pmtWindow_box",photoDetSize/2.0,pmtWindowThickness/2.0,photoDetSize/2.0);
-        photoCath_box = new G4Box("photoCath_box",photoDetSize/2.0,photoCathThickness/2.0,photoDetSize/2.0);
-        break;
-      case 2:
-        pmtWindow_box = new G4Box("pmtWindow_box",photoDetSize/2.0,pmtWindowThickness/2.0,photoDetSize/2.0);
-        photoCath_box = new G4Box("photoCath_box",photoDetSize/2.0,photoCathThickness/2.0,photoDetSize/2.0);
-        break;
-      case 6:
-        if ((iSide == 0) || (iSide == 2))
-        {
+        opGapToPmtSurface = new G4OpticalSurface("GapToPmtSurface"); 
+        opGapToPmtSurface->SetType(dielectric_dielectric); 
+        opGapToPmtSurface->SetFinish(ground); 
+        opGapToPmtSurface->SetPolish(1); 
+        opGapToPmtSurface->SetModel(glisur);
+        new G4LogicalBorderSurface("GapToPmtSurface",opticalCoupling_phys,pmtWindow_phys,opGapToPmtSurface);
+        new G4LogicalBorderSurface("PmtToGapSurface",pmtWindow_phys,opticalCoupling_phys,opGapToPmtSurface);
+
+        opGapToAirSurface = new G4OpticalSurface("GapToAirSurface");
+        opGapToAirSurface->SetType(dielectric_dielectric);
+        opGapToAirSurface->SetFinish(ground);
+        opGapToAirSurface->SetPolish(1); 
+        opGapToAirSurface->SetModel(glisur);
+        new G4LogicalBorderSurface("GapToAirSurface",opticalCoupling_phys,airGap_phys,opGapToAirSurface); 
+        new G4LogicalBorderSurface("AirToGapSurface",airGap_phys,opticalCoupling_phys,opGapToAirSurface);
+
+      }
+
+      switch(number_of_detectors)
+      {
+        case 1:
           pmtWindow_box = new G4Box("pmtWindow_box",photoDetSize/2.0,pmtWindowThickness/2.0,photoDetSize/2.0);
           photoCath_box = new G4Box("photoCath_box",photoDetSize/2.0,photoCathThickness/2.0,photoDetSize/2.0);
-        } else if ((iSide == 1) || (iSide == 3))
-        {
-          pmtWindow_box = new G4Box("pmtWindow_box",pmtWindowThickness/2.0,photoDetSize/2.0,photoDetSize/2.0);
-          photoCath_box = new G4Box("photoCath_box",photoCathThickness/2.0,photoDetSize/2.0,photoDetSize/2.0);
-        } else if ((iSide == 4) || (iSide == 5))
-        {
-          pmtWindow_box = new G4Box("pmtWindow_box",photoDetSize/2.0,photoDetSize/2.0,pmtWindowThickness/2.0);
-          photoCath_box = new G4Box("photoCath_box",photoDetSize/2.0,photoDetSize/2.0,photoCathThickness/2.0);
-        }
+          break;
+        case 2:
+          pmtWindow_box = new G4Box("pmtWindow_box",photoDetSize/2.0,pmtWindowThickness/2.0,photoDetSize/2.0);
+          photoCath_box = new G4Box("photoCath_box",photoDetSize/2.0,photoCathThickness/2.0,photoDetSize/2.0);
+          break;
+        case 6:
+          if ((iSide == 0) || (iSide == 2))
+          {
+            pmtWindow_box = new G4Box("pmtWindow_box",photoDetSize/2.0,pmtWindowThickness/2.0,photoDetSize/2.0);
+            photoCath_box = new G4Box("photoCath_box",photoDetSize/2.0,photoCathThickness/2.0,photoDetSize/2.0);
+          } else if ((iSide == 1) || (iSide == 3))
+          {
+            pmtWindow_box = new G4Box("pmtWindow_box",pmtWindowThickness/2.0,photoDetSize/2.0,photoDetSize/2.0);
+            photoCath_box = new G4Box("photoCath_box",photoCathThickness/2.0,photoDetSize/2.0,photoDetSize/2.0);
+          } else if ((iSide == 4) || (iSide == 5))
+          {
+            pmtWindow_box = new G4Box("pmtWindow_box",photoDetSize/2.0,photoDetSize/2.0,pmtWindowThickness/2.0);
+            photoCath_box = new G4Box("photoCath_box",photoDetSize/2.0,photoDetSize/2.0,photoCathThickness/2.0);
+          }
 
-    }
+      }
 
-    opticalCoupling_log->SetVisAttributes(opticalCouplingVis);
+      opticalCoupling_log->SetVisAttributes(opticalCouplingVis);
 
-    pmtWindow_log = new G4LogicalVolume(pmtWindow_box,PmtWindowMaterial,"pmtWindow_log");
-    pmtWindow_phys = new G4PVPlacement(0,G4ThreeVector(pmtWindow_x[iSide],pmtWindow_y[iSide],pmtWindow_z[iSide]),pmtWindow_log,"pmtWindow_phys",airGap_log,false,iSide,fCheckOverlaps);
-    pmtWindow_log->SetVisAttributes(pmtWindowVis);
+      pmtWindow_log = new G4LogicalVolume(pmtWindow_box,PmtWindowMaterial,"pmtWindow_log");
+      pmtWindow_phys = new G4PVPlacement(0,G4ThreeVector(pmtWindow_x[iSide],pmtWindow_y[iSide],pmtWindow_z[iSide]),pmtWindow_log,"pmtWindow_phys",airGap_log,false,iSide,fCheckOverlaps);
+      pmtWindow_log->SetVisAttributes(pmtWindowVis);
 
-    photoCath_log = new G4LogicalVolume(photoCath_box,PhotoCathodeMaterial,"photoCath_log");
-    photoCath_phys = new G4PVPlacement(0,G4ThreeVector(photoCath_x[iSide],photoCath_y[iSide],photoCath_z[iSide]),photoCath_log,"photoCath_phys",pmtWindow_log,false,iSide,fCheckOverlaps);
-    photoCath_log->SetVisAttributes(photoCathVis);
+      photoCath_log = new G4LogicalVolume(photoCath_box,PhotoCathodeMaterial,"photoCath_log");
+      photoCath_phys = new G4PVPlacement(0,G4ThreeVector(photoCath_x[iSide],photoCath_y[iSide],photoCath_z[iSide]),photoCath_log,"photoCath_phys",pmtWindow_log,false,iSide,fCheckOverlaps);
+      photoCath_log->SetVisAttributes(photoCathVis);
 
-       // set vis color
-    // pmtWindow_log[1]->SetVisAttributes(pmtWindowVis);   // set vis color
-    // std::stringstream Surfname;
-    // Surfname << "Composite_to_gap_surface" << iLayer << "_" << iSide;
+        // set vis color
+      // pmtWindow_log[1]->SetVisAttributes(pmtWindowVis);   // set vis color
+      // std::stringstream Surfname;
+      // Surfname << "Composite_to_gap_surface" << iLayer << "_" << iSide;
 
-    opReflectorSurface = new G4OpticalSurface("reflectorSurface");
-    opReflectorSurface->SetType(dielectric_metal);
-    opReflectorSurface->SetFinish(polished);
-    opReflectorSurface->SetModel(glisur);
-    opReflectorSurface->SetMaterialPropertiesTable(ESR_reflector);
-    new G4LogicalBorderSurface("reflectorSurface",airGap_phys,reflector_phys,opReflectorSurface);
+      // opReflectorSurface = new G4OpticalSurface("reflectorSurface");
+      // opReflectorSurface->SetType(dielectric_metal);
+      // opReflectorSurface->SetFinish(polished);
+      // opReflectorSurface->SetModel(glisur);
+      // opReflectorSurface->SetMaterialPropertiesTable(ESR_reflector);
+      // new G4LogicalBorderSurface("reflectorSurface",airGap_phys,reflector_phys,opReflectorSurface);
+
+      opAirPmtWindowSurface = new G4OpticalSurface("airPmtWindowSurface");
+      opAirPmtWindowSurface->SetType(dielectric_dielectric); 
+      opAirPmtWindowSurface->SetFinish(ground); 
+      opAirPmtWindowSurface->SetPolish(1);
+      opAirPmtWindowSurface->SetModel(glisur);
+      new G4LogicalBorderSurface("airPmtWindowSurface",airGap_phys,pmtWindow_phys,opAirPmtWindowSurface);
+      new G4LogicalBorderSurface("airWindowPMTSurface",pmtWindow_phys,airGap_phys,opAirPmtWindowSurface);
+
+      // std::vector<G4double> ephoton_airPmt = { 2.034 * eV, 4.136 * eV };
+      // std::vector<G4double> reflectivity_airPmt = { 0.0, 0.0 };
+      // std::vector<G4double> efficiency_airPmt   = { 1.0, 1.0 };
+
+      std::vector<G4double> ephoton_airPmt = { 1.4 * eV, 5 * eV };
+      std::vector<G4double> reflectivity_airPmt = { 1.0, 1.0 };
+      std::vector<G4double> efficiency_airPmt   = { 0.0, 0.0 };
+
+      opAirPmtSurface = new G4OpticalSurface("airPmtSurface");
+      opAirPmtSurface->SetType(dielectric_metal);
+      opAirPmtSurface->SetFinish(ground); 
+      opAirPmtSurface->SetPolish(0);
+      opAirPmtSurface->SetModel(glisur);
+      auto opAirPmtSurfaceMPT = new G4MaterialPropertiesTable();
+      opAirPmtSurface->SetMaterialPropertiesTable(opAirPmtSurfaceMPT);
+      opAirPmtSurfaceMPT->AddProperty("REFLECTIVITY", ephoton_airPmt, reflectivity_airPmt);
+      opAirPmtSurfaceMPT->AddProperty("EFFICIENCY", ephoton_airPmt, efficiency_airPmt);
+      new G4LogicalBorderSurface("airPmtSurface",airGap_phys,photoCath_phys,opAirPmtSurface);
+
+      std::vector<G4double> ephoton_PmtWinCat = { 1.4 * eV, 5 * eV }; 
+      std::vector<G4double> reflectivity_PmtWinCat = { 0.0, 0.0 }; 
+      std::vector<G4double> efficiency_PmtWinCat   = { quantumEff, quantumEff }; 
+
+      opPmtWindowCathodeSurface = new G4OpticalSurface("PmtWindowCathodeSurface"); 
+      opPmtWindowCathodeSurface->SetType(dielectric_metal);
+      opPmtWindowCathodeSurface->SetFinish(ground);
+      opPmtWindowCathodeSurface->SetPolish(1);
+      opPmtWindowCathodeSurface->SetModel(glisur); 
+      auto opPmtWindowCathodeSurfaceMPT = new G4MaterialPropertiesTable(); 
+      opPmtWindowCathodeSurface->SetMaterialPropertiesTable(opPmtWindowCathodeSurfaceMPT);
+      opPmtWindowCathodeSurfaceMPT->AddProperty("REFLECTIVITY", ephoton_PmtWinCat, reflectivity_PmtWinCat);
+      opPmtWindowCathodeSurfaceMPT->AddProperty("EFFICIENCY", ephoton_PmtWinCat, efficiency_PmtWinCat);
+      new G4LogicalBorderSurface("PmtWindowCathodeSurface",pmtWindow_phys,photoCath_phys,opPmtWindowCathodeSurface);
+
+      // opCompositeToPhotDetSurface = new G4OpticalSurface("opCompositeToPhotDetSurface");
+      // opCompositeToPhotDetSurface->SetType(dielectric_dielectric);
+      // opCompositeToPhotDetSurface->SetFinish(polished);
+      // opCompositeToPhotDetSurface->SetModel(unified);
+      // new G4LogicalBorderSurface("CompositeToPhotDetSurface",composite_phys,pmtWindow_phys[iSide],opCompositeToPhotDetSurface);
+
+      // std::vector<G4double> ephoton = { 1.4 * eV, 5 * eV };
+      // std::vector<G4double> photoCath_EFF     = { 1., 1. };
+      // std::vector<G4double> photoCath_ReR     = { 1.92, 1.92 };
+      // std::vector<G4double> photoCath_ImR     = { 1.69, 1.69 };
+      // auto photoCath_mt = new G4MaterialPropertiesTable();
+      // photoCath_mt->AddProperty("EFFICIENCY", ephoton, photoCath_EFF);
+      // photoCath_mt->AddProperty("REALRINDEX", ephoton, photoCath_ReR);
+      // photoCath_mt->AddProperty("IMAGINARYRINDEX", ephoton, photoCath_ImR);
+      // auto photoCath_opsurf = new G4OpticalSurface(
+      //   "photoCath_opsurf", glisur, polished, dielectric_metal);
+      // photoCath_opsurf->SetMaterialPropertiesTable(photoCath_mt);
+
+      // //**Create logical skin surfaces
+      // new G4LogicalSkinSurface("photoCath_surf", photoCath_log, photoCath_opsurf);
+
+      // save detector volumes in output file
+      CreateTree::Instance()->Detector_boxSide = photoDetSize;
+      CreateTree::Instance()->detectorID = detector_id;
+      CreateTree::Instance()->detectorX  = pmtWindow_x[iSide];
+      CreateTree::Instance()->detectorY  = pmtWindow_y[iSide];
+      CreateTree::Instance()->detectorZ  = pmtWindow_z[iSide];
+      CreateTree::Instance()->detectorDX = photoDetSize;
+      CreateTree::Instance()->detectorDY = photoDetSize;
+      CreateTree::Instance()->detectorDZ = photoDetSize;
+      CreateTree::Instance()->detectors->Fill();
 
 
-    std::vector<G4double> ephoton_airPmt = { 2.034 * eV, 4.136 * eV };
-    std::vector<G4double> reflectivity_airPmt = { 0.0, 0.0 };
-    std::vector<G4double> efficiency_airPmt   = { 1.0, 1.0 };
+      detector_id++;
 
-    opAirPmtSurface = new G4OpticalSurface("airPmtSurface");
-    opAirPmtSurface->SetType(dielectric_metal);
-    opAirPmtSurface->SetFinish(polished);
-    opAirPmtSurface->SetModel(glisur);
-    auto opAirPmtSurfaceMPT = new G4MaterialPropertiesTable();
-    opAirPmtSurfaceMPT->AddProperty("REFLECTIVITY", ephoton_airPmt, reflectivity_airPmt);
-    opAirPmtSurfaceMPT->AddProperty("EFFICIENCY", ephoton_airPmt, efficiency_airPmt);
-    new G4LogicalBorderSurface("airPmtSurface",airGap_phys,pmtWindow_phys,opAirPmtSurface);
-    new G4LogicalBorderSurface("airPmtSurface",airGap_phys,photoCath_phys,opAirPmtSurface);
-
-    // opCompositeToPhotDetSurface = new G4OpticalSurface("opCompositeToPhotDetSurface");
-    // opCompositeToPhotDetSurface->SetType(dielectric_dielectric);
-    // opCompositeToPhotDetSurface->SetFinish(polished);
-    // opCompositeToPhotDetSurface->SetModel(unified);
-    // new G4LogicalBorderSurface("CompositeToPhotDetSurface",composite_phys,pmtWindow_phys[iSide],opCompositeToPhotDetSurface);
-
-    std::vector<G4double> ephoton = { 1.4 * eV, 5 * eV };
-    std::vector<G4double> photoCath_EFF     = { 1., 1. };
-    std::vector<G4double> photoCath_ReR     = { 1.92, 1.92 };
-    std::vector<G4double> photoCath_ImR     = { 1.69, 1.69 };
-    auto photoCath_mt = new G4MaterialPropertiesTable();
-    photoCath_mt->AddProperty("EFFICIENCY", ephoton, photoCath_EFF);
-    photoCath_mt->AddProperty("REALRINDEX", ephoton, photoCath_ReR);
-    photoCath_mt->AddProperty("IMAGINARYRINDEX", ephoton, photoCath_ImR);
-    auto photoCath_opsurf = new G4OpticalSurface(
-      "photoCath_opsurf", glisur, polished, dielectric_metal);
-    photoCath_opsurf->SetMaterialPropertiesTable(photoCath_mt);
-
-    //**Create logical skin surfaces
-    new G4LogicalSkinSurface("photoCath_surf", photoCath_log, photoCath_opsurf);
-
-    // save detector volumes in output file
-    CreateTree::Instance()->Detector_boxSide = photoDetSize;
-    CreateTree::Instance()->detectorID = detector_id;
-    CreateTree::Instance()->detectorX  = pmtWindow_x[iSide];
-    CreateTree::Instance()->detectorY  = pmtWindow_y[iSide];
-    CreateTree::Instance()->detectorZ  = pmtWindow_z[iSide];
-    CreateTree::Instance()->detectorDX = photoDetSize;
-    CreateTree::Instance()->detectorDY = photoDetSize;
-    CreateTree::Instance()->detectorDZ = photoDetSize;
-    CreateTree::Instance()->detectors->Fill();
-
-
-    detector_id++;
-
-    }
-
+      }
+  }
 
   // finally, add all used materials to the material list struct in output
 
@@ -1006,26 +1152,28 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
 
 void DetectorConstruction::ConstructSDandField()
 {
-  PMTSD* pmt = pmtDet.Get();
-  if(!pmt)
+  if(number_of_detectors!=0)
   {
-    // Created here so it exists as pmts are being placed
-    G4cout << "Construction /Det/pmtSD" << G4endl;
-    auto pmt_SD = new PMTSD("/Det/pmtSD");
-    pmtDet.Put(pmt_SD);
-  }
-  G4SDManager::GetSDMpointer()->AddNewDetector(pmtDet.Get());
-  SetSensitiveDetector(photoCath_log, pmtDet.Get());
+    PMTSD* pmt = pmtDet.Get();
+    if(!pmt)
+    {
+      // Created here so it exists as pmts are being placed
+      G4cout << "Construction /Det/pmtSD" << G4endl;
+      auto pmt_SD = new PMTSD("/Det/pmtSD");
+      pmtDet.Put(pmt_SD);
+    }
+    G4SDManager::GetSDMpointer()->AddNewDetector(pmtDet.Get());
+    SetSensitiveDetector(photoCath_log, pmtDet.Get());
 
-  ScintSD* scint = scintDet.Get();
-  if(!scint)
-  {
-    G4cout << "Construction /Det/scintSD" << G4endl;
-    auto scint_SD = new ScintSD("/Det/scintSD");
-    scintDet.Put(scint_SD);
+    ScintSD* scint = scintDet.Get();
+    if(!scint)
+    {
+      G4cout << "Construction /Det/scintSD" << G4endl;
+      auto scint_SD = new ScintSD("/Det/scintSD");
+      scintDet.Put(scint_SD);
+    }
+    G4SDManager::GetSDMpointer()->AddNewDetector(scintDet.Get());
+    SetSensitiveDetector(composite_log, scintDet.Get());
   }
-  G4SDManager::GetSDMpointer()->AddNewDetector(scintDet.Get());
-  SetSensitiveDetector(composite_log, scintDet.Get());
-
 
 }
