@@ -143,10 +143,14 @@ fGPS(0)
 
   opticalCoupling_thickness = config.read<double>("opticalCoupling_thickness", 0.1) * mm; 
   pmtWindowThickness = config.read<double>("pmtWindowThickness", 0.1) * mm; 
+  number_of_detectors = config.read<int>("number_of_detectors", 1);
 
-  composite_center_x = 0.0;
-  composite_center_y =-(opticalCoupling_thickness + pmtWindowThickness)/2.0;
+  composite_center_x = 0.0; 
+  composite_center_y = 0.0;
   composite_center_z = 0.0;
+  if (number_of_detectors == 1){
+    composite_center_y =-(opticalCoupling_thickness + pmtWindowThickness)/2.0;
+  }
 
 
   // layer_z = new G4double[layers];
